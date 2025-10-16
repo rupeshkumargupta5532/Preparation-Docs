@@ -33,7 +33,7 @@ class TestClass {
         tok = in.next(); // N
         if (tok == null)
             return;
-        int N = Integer.parseInt(tok);
+        int N = Integer.parseInt(tok); 
         int m = Integer.parseInt(in.next()); // arity
         int Q = Integer.parseInt(in.next()); // queries
 

@@ -1,0 +1,594 @@
+The lock method is responsible for locking a specific node in a full m -ary tree by maintaining the integrity of hierarichical locking system.
+It ensures that a node is only be locked If it satisfies the below conditions:
+1. Node should be unlocked if it is already locked then return false
+2. None of its ancestors is locked so for this we need to traverse to the ancestors and if any of the ancestors are locked return false Otherwise go for the condition 3
+3. Check if the descendants node are locked by using the subLockedCnt array index if the the subLockedCnt of the idx node is greater than 0 means none of the descendants node is locked
+4. if all the above conditions applies then we can lock that node  locked[X] = true and lockedBy[X] with the uid and update the ancestor subLockedCnt by 1 and in last return true;
+11:17
+should i take an example and illustrate this locking method ??
+￼
+Sebin Duke
+  11:18 AM
+What is stored in subLockedCnt[x]?
+￼
+
+Rupesh Kumar Gupta
+  11:19 AM
+SubLockedCnt[x] stores the no. of locked nodes present in its descendants/Subtree excluding that node itself (edited) 
+￼
+Sebin Duke
+  11:21 AM
+Whats the time complexity of the lock function?
+￼
+
+Rupesh Kumar Gupta
+  11:24 AM
+1. if(locked[x]) return false; takes constant time O(1)
+ 2. if(subLockedCnt[x] > 0)return false; takes constant time(1)
+3 . if(hasLockedAncestor(x,parent,locked)) return false; takes O(Logm N) because we are traversing over the ancestors node by formula
+parent[i] = parent[i] = (i-1)/m;
+4. locked[x] = true;
+        lockedBy[x] = uid; takes O(1)
+5. int p = parent[x];
+        while(p !=-1){
+            subLockedCnt[p]++;
+            p = parent[p];
+        }.  --> takes O(Logm N)
+in last we return true
+so overall we look its takes O(logm N) time Complexity
+11:27
+since its a full balanced m - ary tree thats we say O(logmN) or simply O(h) where h --> height of the tree
+￼
+
+Rupesh Kumar Gupta
+  11:39 AM
+Hello Sir ??
+￼
+Sebin Duke
+  11:40 AM
+Okay, Here is the part-B question
+Let’s say you are running the lock/unlock in a multi core machine. Now you want to let multiple threads to run lock() As we saw in part A, locking a node has multiple validations inside. Will doing lock on two nodes cause a race condition. If yes, how will you solve it. In short, how do make the lock() function thread safe? - Multiple threads running it simultaneously shouldn’t not affect the correctness. - Try to make the critical sections more granular. ie. don’t create any big atomic/synchronised blocks that will make parallelism suffer. Consider each single operation is atomic.
+￼
+
+Rupesh Kumar Gupta
+  11:47 AM
+so for making the part A code multithreading to run on multi core system we do it by
+1. Making the method lock,unlock,upgrade synchronize
+2. Using of the concurent atomic variables like concurrentHashMap or atomicInteger
+3. ReentrantLock() making the same thread to perform the locking on the nodes multiple times by method of getHoldCount present in ReentrackLock()
+4. ReaderWriterLock() since in lock/unlock/upgrade in all these operations updation is being performed so there is no valid point for using the readerWriterLock
+
+So the best solution will be to go for the ReentrantLock which is one of the fined grained locking mechanism too
+￼
+Sebin Duke
+  11:48 AM
+Lets focus only on lock function for now
+￼
+1
+
+11:48
+Can you identify cases where race condition can happen in current code?
+￼
+
+Rupesh Kumar Gupta
+  11:52 AM
+yes lock method will failed due to race conditions of multiple threads
+Lets take an example :
+When Thread A and Thread B both try to lock different descendants nodes of  the same ancestors p at the same time .
+Both thread will read subLockedCnt[P] + 1 and then both write the subLockedCnt[p] + 1.
+here the caught. is one increment is lost unless the increments are protected by lock
+11:56
+and there are other multiple conditions where the race condition hampers the code Like
+Thread A checks locked[x] -->see false
+Thread B locks immediately after  --> sets Locked[x] = true
+when Thread A continues its execution
+it sees locked[x] = true Which will violates the condition and make inconsistency
+￼
+Sebin Duke
+  12:08 PM
+The first one will never happen as in our case each single operation is atomic
+12:09
+Its given in the question
+12:10
+The issue with 2 threads locking same node will happen
+12:10
+Is there any other race conditions?
+￼
+
+Rupesh Kumar Gupta
+  12:18 PM
+Yes:
+ Suppose Thread A  try to lock parent node  and Thread B try to lock the child of the parent node
+1. Thread A checks  subLockedCnt[parent] = 0 and sees true
+2. Thread B checks hasLockedAncestors(child) and see false
+3. Both proceed to lock their nodes
+4. Thread A Increments the subLockedCnt  of parent of parent
+5. Thread B increments the subLockedCnt of parent
+
+here parent and child both gets locked and thus the violates the lock conditions
+￼
+Sebin Duke
+  12:25 PM
+Yes, ancestor-descendant locking at same time is also a problem
+12:26
+Okay so can you come up with some ways to resolve these race conditions?
+￼
+Sebin Duke
+  12:31 PM
+Lets take a break for lunch and reconnect at 2:30
+￼
+1
+
+￼
+
+Rupesh Kumar Gupta
+  12:31 PM
+sure
+1.  we will associate a ReentrantLock per node 
+2. when locking a node , acqures locks for all ancestors up to root in a consistent order (inconsistent ordering  may cause deadlock )
+3. then we can check and update while holding the locks
+4. And in last we will release the locks after operations
+￼
+Sebin Duke
+  1:11 PM
+Sorry I meant 1:30, Lets reconnect at 1:30PM
+￼
+
+Rupesh Kumar Gupta
+  1:20 PM
+sure sir
+￼
+Sebin Duke
+  1:30 PM
+Lets continue
+￼
+
+Rupesh Kumar Gupta
+  1:30 PM
+Ok Sir
+￼
+Sebin Duke
+  1:31 PM
+We cannot do the above mentiond approach as it affects parrellelism too much
+1:32
+no 2 threads will be able to run fully in parallel as all have to wait for root node
+￼
+
+Rupesh Kumar Gupta
+  1:37 PM
+Yes you are right  it will impacts heavly on parallelism
+ so for that we can we for the atomic variables likes converting the subLockedCnt to AtomicInteger per node
+￼
+Sebin Duke
+  1:39 PM
+How will that help?
+￼
+
+Rupesh Kumar Gupta
+  1:42 PM
+Also instead of global declaring of the ReentrackLock we can declare for each of the node
+ReentrantLock[] nodeLocks = new ReentrantLock[N]:
+for(int i=0;i<N;i++){
+nodeLocks[i] = new ReentrantLock();
+}
+cant we do like this ??
+1:43
+with the atomicInteger operations like IncrementAndGet and decrementAndGet are atomic so  concurrency increments or decrements on the same ancestors cannot conflict
+￼
+Sebin Duke
+  1:46 PM
+Like I said in our case all single ops like are by default atomic only.
+1:47
+So atomicIntegers do not help in anything here
+1:47
+Can you think of some other way to resolve the race conditions?
+￼
+
+Rupesh Kumar Gupta
+  2:02 PM
+1. Ordered Fine- grained Locking (Root - leaf)
+for eg : when locking a node x , we acquire locks on ancestors in root to x order and then we perform the operation and then release then in reverse order
+this avoids the deadlock and ensure correctness threads on disjoint branches can still run fully in parallel because they wont contend for the shared locks
+￼
+
+Rupesh Kumar Gupta
+  2:07 PM
+for now i am thinking of using the ReentrantLock per node if this approach is not good then  if possible can you please illustrate me a little bit more ??
+￼
+Sebin Duke
+  2:12 PM
+how will you use ReentrantLock per node to resolve the race condition?
+￼
+
+Rupesh Kumar Gupta
+  2:20 PM
+i will use a ReentrantLock per node
+ when locking anode i acquire locks for all ancestors in a top - down order ,
+ check the lock conditions , update the node and its ancestors and then release the locks in reverse order
+
+and in main method i wil declare the ReentrantLock
+ReentrantLock[] nodeLocks = new ReentrantLock[N]:
+for(int i=0;i<N;i++){
+nodeLocks[i] = new ReentrantLock();
+}
+
+And in the lock method i will do like below :
+List <Integer> path = new ArrayList<>():
+for(int i=x,i != -1;i=parent[i]){
+ path.add(i);
+Collections.reverse(path);
+
+for(int node : path){
+   nodeLocks[node].lock();
+}
+
+
+try{
+
+//perform the locking mechanism here 
+
+}
+
+finally {
+for(int i = path.size() - 1 :i>=0;i--{
+nodeLocks[path.get(i)].unlock()
+} (edited) 
+￼
+Sebin Duke
+  2:24 PM
+So baisically locking all parent nodes only?
+2:24
+We cannot do this.
+￼
+
+Rupesh Kumar Gupta
+  2:33 PM
+Sir do you want  per node locking without locking all the ancestors  ??
+￼
+Sebin Duke
+  2:34 PM
+Try to do without any locking
+￼
+
+Rupesh Kumar Gupta
+  2:42 PM
+We can make each nodes locked a  atomicBoolean and subLockedCnt an AtomicINteger. Lock() method uses compare and set to automatically acquire the node .  Ancestors are readonly and subLockedCnt of ancestors is updated atomically.
+
+i think by doing this will make the lock operation fully thread safe without using any locks and also it should  achieves maximum parallelism ??
+2:46
+in a Node class we can declare these :
+AtomicBoolean locked = new AtomicBoolean(false)
+AtomicInteger lockedBy = new AtomicInteger(-1)
+AtomicInteger subLockedCnt  = new AtomicInteger(0)
+
+
+and in lockmethod we can
+1. Try to lock the node atomically
+2. check if there are locked descendants
+3. check any ancestor is locked
+4. we can set lockedBy  with uid
+5. And then increment subLockedCnt for all ancestors atomically
+2:48
+what do you think about this approach sir ??
+￼
+Sebin Duke
+  2:55 PM
+Like we already discussed making variables atomic does not help at all
+2:55
+Can you tell why?
+￼
+
+Rupesh Kumar Gupta
+  3:02 PM
+atomic variables only make single writes / reads atomics not a sequence of multiple checks/updates.
+3:07
+can we implement the lock as a transactional approach along with compareAndSet(false-true) ?? (edited) 
+￼
+Sebin Duke
+  3:19 PM
+What do you mean by transactional approach?
+￼
+
+Rupesh Kumar Gupta
+  3:20 PM
+A transactional approach treats locking a  node and updating all related counts as one atomic operations either all steps succed and the node is locked or none of them happen we need to rollback
+￼
+Sebin Duke
+  3:24 PM
+Can you give a psudocode for lock function with this approach?
+￼
+1
+
+￼
+
+Rupesh Kumar Gupta
+  3:36 PM
+static boolean transactional(Node[] nodes, int x, int uid, int[] parent) {
+    while (true) {
+        // we will read all relevant states
+        boolean[] ancestorLocked = new boolean[tree height];
+         p = parent[x]
+        i = 0
+        while (p != -1) {
+            ancestorLocked[i++] = nodes[p].locked.get();
+            p = parent[p];
+        }
+        int subLocked = nodes[x].subLockedCnt.get();
+        boolean selfLocked = nodes[x].locked.get();
+        // then check the preconditions
+        if (selfLocked || subLocked > 0) return false;
+        for (int j = 0; j < i; j++) if (ancestorLocked[j]) return false;
+        // Then we will try to commit atomically
+        if (!nodes[x].locked.compareAndSet(false, true)) continue; // retry
+        nodes[x].lockedBy.set(uid);
+        // Increment ancestors subLockedCnt atomically
+        p = parent[x];
+        while (p != -1) {
+            nodes[p].subLockedCnt.incrementAndGet();
+            p = parent[p];
+        }
+        // Verify no ancestor changed during commit
+        p = parent[x];
+        i = 0;
+        boolean valid = true;
+        while (p != -1) {
+            if (nodes[p].locked.get() != ancestorLocked[i++]) {
+                valid = false;
+                break;
+            }
+            p = parent[p];
+        }
+        if (valid) return true;  // commited successful
+        else { //we will do rollback
+            nodes[x].locked.set(false)
+            nodes[x].lockedBy.set(-1)
+            p = parent[x]
+            while (p != -1) {
+                nodes[p].subLockedCnt.decrementAndGet();
+                p = parent[p];
+            }
+            // retry again
+        }
+    }
+}
+￼
+
+Rupesh Kumar Gupta
+  3:50 PM
+And sir can we use this fork/Join approach ??
+we used a lock free , parallel approach with ForkJoinPool for the tree locking system , immutable nodes allow safe concurrent accesss,
+and fork/join tasks handle checking and updating subtree in parallel that ensures correctness without locks or atomic variables
+￼
+Sebin Duke
+  3:59 PM
+Lets join a google meet
+￼
+
+Rupesh Kumar Gupta
+  3:59 PM
+sure sir
+￼
+Sebin Duke
+  3:59 PM
+https://meet.google.com/djw-uiqi-omk
+
+￼
+meet.google.com
+Meet
+Real-time meetings by Google. Using your browser, share your video, desktop, and presentations with teammates and customers.
+￼
+Sebin Duke
+  4:26 PM
+int subLocked = nodes[x].subLockedCnt.get();
+4:26
+int subLocked = nodes[x].subLockedCnt;
+￼
+Sebin Duke
+  5:47 PM
+Did you make the changes we discussed in the call?
+￼
+
+Rupesh Kumar Gupta
+  5:57 PM
+yes sir i have used a manual flag
+5:58
+to prevent that race conditions
+5:58
+should i share the code here ...??
+￼
+
+Rupesh Kumar Gupta
+  6:06 PM
+Hello sir
+￼
+Sebin Duke
+  6:23 PM
+Yes pls paste the code here.
+￼
+
+Rupesh Kumar Gupta
+  6:23 PM
+class Node {
+    boolean locked = false;     // node is locked
+    int lockedBy = -1;          // owner of the lock
+    int subLockedCnt = 0;       // number of locked descendants
+    boolean working = false;    // thread is currently updating this node
+    final Object lock = new Object();
+}
+
+static boolean lockTransactional(Node[] nodes, int x, int uid, int[] parent) {
+    // Collect ancestors top-down
+    Node[] ancestors = new Node[/* tree height */];
+    int count = 0;
+    int p = parent[x];
+    while (p != -1) {
+        ancestors[count++] = nodes[p];
+        p = parent[p];
+    }
+
+    // Step 2: Acquire all ancestor locks top-down
+    for (int i = count - 1; i >= 0; i--) {
+        synchronized (ancestors[i].lock) {
+            // Wait if some other thread is working on this node
+            while (ancestors[i].working) {
+                try { ancestors[i].lock.wait(); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            }
+            // Mark as working
+            ancestors[i].working = true;
+        }
+    }
+
+    // Step 3: Lock current node
+    synchronized (nodes[x].lock) {
+        while (nodes[x].working) {
+            try { nodes[x].lock.wait(); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+        nodes[x].working = true;
+
+        // Preconditions
+        if (nodes[x].locked || nodes[x].subLockedCnt > 0) {
+            nodes[x].working = false;
+            nodes[x].lock.notifyAll();
+            // Release ancestor working flags
+            for (int i = 0; i < count; i++) {
+                synchronized(ancestors[i].lock) {
+                    ancestors[i].working = false;
+                    ancestors[i].lock.notifyAll();
+                }
+            }
+            return false;
+        }
+
+        for (int i = 0; i < count; i++) {
+            if (ancestors[i].locked) {
+                // Rollback working flags
+                nodes[x].working = false;
+                nodes[x].lock.notifyAll();
+                for (int j = 0; j < count; j++) {
+                    synchronized(ancestors[j].lock) {
+                        ancestors[j].working = false;
+                        ancestors[j].lock.notifyAll();
+                    }
+                }
+                return false;
+            }
+        }
+
+        // Step 4: Lock self and update ancestors
+        nodes[x].locked = true;
+        nodes[x].lockedBy = uid;
+        for (int i = 0; i < count; i++) {
+            ancestors[i].subLockedCnt++;
+        }
+
+        // Step 5: Release working flags
+        nodes[x].working = false;
+        nodes[x].lock.notifyAll();
+        for (int i = 0; i < count; i++) {
+            synchronized(ancestors[i].lock) {
+                ancestors[i].working = false;
+                ancestors[i].lock.notifyAll();
+            }
+        }
+    }
+
+    return true;
+}
+6:24
+sir can we have goole meet so that i can explain you the approach ??
+￼
+Sebin Duke
+  6:25 PM
+Here again all threads are waiting for the root node.
+6:26
+We cannot do this as it affects parrellelism too much.
+￼
+
+Rupesh Kumar Gupta
+  6:28 PM
+sir could you please give me some hint ?? so that i can do it better ??
+￼
+Sebin Duke
+  6:29 PM
+Try to find the two lines that are causing the race condition.
+6:30
+Always in a race condition there will be 2 operations that must happen together - ie nothing should happen b/w them.
+6:31
+if parent thread runs b/w these 2 lines of child only race condition will happen
+￼
+
+Rupesh Kumar Gupta
+  6:45 PM
+static boolean lockTransactional(Node[] nodes, int x, int uid, int[] parent) {
+    // Step 1: Collect ancestors from parent -> root
+    List<Node> ancestors = new ArrayList<>();
+    int p = parent[x];
+    while (p != -1) {
+        ancestors.add(nodes[p]);
+        p = parent[p];
+    }
+
+    // Step 2: Check preconditions for self and ancestors
+    Node current = nodes[x];
+
+    // 2a: Check self
+    synchronized(current.lock) {
+        if (current.locked || current.subLockedCnt > 0) return false;
+    }
+
+    // 2b: Check ancestors (lock individually for reading 'locked' safely)
+    for (Node anc : ancestors) {
+        synchronized(anc.lock) {
+            if (anc.locked) return false;
+        }
+    }
+
+    // Step 3: Lock current node and increment ancestor subLockedCnt
+    synchronized(current.lock) {
+        if (current.locked || current.subLockedCnt > 0) return false; // double-check
+        current.locked = true;
+        current.lockedBy = uid;
+    }
+
+    for (Node anc : ancestors) {
+        synchronized(anc.lock) {
+            anc.subLockedCnt++;
+        }
+    }
+
+    return true;
+}
+
+what about this approach sir ?? i think its might be avoiding the race condition and also achieving the parallelism ?? (edited) 
+￼
+Sebin Duke
+  6:47 PM
+what will happen when parent runs at the following line
+6:47
+// Step 3: Lock current node and increment ancestor subLockedCnt
+6:48
+??
+￼
+
+Rupesh Kumar Gupta
+  6:50 PM
+if the ancestor locks were not synchronized then both thread will seee SubLockedCnt = 0 at same time and will cause race condition BUT
+with synchronized block that we have did  (ancestor.lock) , the child trhead update the subLockedCnt correctly
+6:52
+Ancestor locks are required before checking the preconditions (locked and subLockedCnt)
+the current node is locked only after ancestors are safe
+￼
+Sebin Duke
+  6:52 PM
+Lets get on google meet
+6:53
+same link
+
+New
+￼
+Sebin Duke
+  7:07 PM
+We can close this round here
+
